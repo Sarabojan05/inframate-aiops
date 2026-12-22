@@ -185,6 +185,85 @@ Incident information:
                 )
                 return None
 
+        # Evidence-based output quality and safety checks.
+        disk = evidence.get(
+            "evidence", {}
+        ).get("disk_usage")
+
+        def remove_duplicates(items):
+            cleaned = []
+            seen = set()
+
+            for item in items:
+                value = item.strip()
+                key = value.casefold()
+
+                if value and key not in seen:
+                    seen.add(key)
+                    cleaned.append(value)
+
+            return cleaned
+
+        result["findings"] = remove_duplicates(
+            result["findings"]
+        )
+
+        result["recommended_next_steps"] = remove_duplicates(
+            result["recommended_next_steps"]
+        )
+
+        if disk and not disk.get("threshold_exceeded", False):
+
+            # Reject claims that contradict measured disk evidence.
+            contradiction_phrases = (
+                "has exceeded the configured",
+                "has exceeded the threshold",
+                "threshold has been exceeded",
+                "threshold was exceeded",
+                "above the configured threshold",
+            )
+
+            result["findings"] = [
+                finding
+                for finding in result["findings"]
+                if not any(
+                    phrase in finding.lower()
+                    for phrase in contradiction_phrases
+                )
+                and not (
+                    "demo logs folder" in finding.lower()
+                    and "exceeded" in finding.lower()
+                )
+            ]
+
+            # Never recommend file removal when usage is normal.
+            risky_words = (
+                "delete",
+                "remove",
+                "cleanup",
+                "clean up",
+                "purge",
+                "truncate",
+            )
+
+            safe_recommendations = [
+                item
+                for item in result["recommended_next_steps"]
+                if not any(
+                    word in item.lower()
+                    for word in risky_words
+                )
+            ]
+
+            result["recommended_next_steps"] = safe_recommendations
+
+            if not result["recommended_next_steps"]:
+                result["recommended_next_steps"] = [
+                    "Verify the original alert and its timestamp.",
+                    "Check whether another storage location triggered the alert.",
+                    "Continue monitoring the demo logs folder.",
+                ]
+
         # Enforce safety fields in application code.
         result["approval_required"] = True
         result["remediation_executed"] = False
