@@ -1,0 +1,40 @@
+---
+- name: Clean approved InfraMate demo log files
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    demo_log_directory: "{{ playbook_dir }}/../../demo-logs"
+
+  tasks:
+    - name: Verify demo log directory exists
+      ansible.builtin.stat:
+        path: "{{ demo_log_directory }}"
+      register: demo_directory
+
+    - name: Stop if demo directory is missing
+      ansible.builtin.assert:
+        that:
+          - demo_directory.stat.isdir | default(false)
+        fail_msg: "InfraMate demo-logs directory does not exist."
+
+    - name: Find demo log files
+      ansible.builtin.find:
+        paths: "{{ demo_log_directory }}"
+        patterns: "*.log"
+        recurse: true
+        file_type: file
+      register: demo_logs
+
+    - name: Remove approved demo log files
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ demo_logs.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+    - name: Report cleanup result
+      ansible.builtin.debug:
+        msg: "{{ demo_logs.matched }} demo log files processed."
