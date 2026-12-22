@@ -1,7 +1,10 @@
 {
   "uid": "inframate-overview",
   "title": "InfraMate Infrastructure Overview",
-  "tags": ["inframate", "infrastructure"],
+  "tags": [
+    "inframate",
+    "infrastructure"
+  ],
   "timezone": "browser",
   "schemaVersion": 39,
   "version": 1,
@@ -11,50 +14,170 @@
       "id": 1,
       "title": "CPU Usage (%)",
       "type": "timeseries",
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
-      "targets": [{"expr": "100 - (avg by(instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)", "legendFormat": "CPU"}]
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "100 - (avg by(instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)",
+          "legendFormat": "CPU"
+        }
+      ]
     },
     {
       "id": 2,
       "title": "Memory Usage (%)",
       "type": "timeseries",
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
-      "targets": [{"expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100", "legendFormat": "Memory"}]
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100",
+          "legendFormat": "Memory"
+        }
+      ]
     },
     {
       "id": 3,
       "title": "Disk Usage (%)",
       "type": "timeseries",
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
-      "targets": [{"expr": "(1 - (node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs\"})) * 100", "legendFormat": "{{mountpoint}}"}]
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "(1 - (node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs\"})) * 100",
+          "legendFormat": "{{mountpoint}}"
+        }
+      ]
     },
     {
       "id": 4,
       "title": "Total Incidents",
       "type": "stat",
-      "gridPos": {"h": 8, "w": 6, "x": 12, "y": 8},
-      "targets": [{"expr": "inframate_total_incidents", "legendFormat": "Total"}]
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "inframate_total_incidents",
+          "legendFormat": "Total"
+        }
+      ]
     },
     {
       "id": 5,
       "title": "Resolved Incidents",
       "type": "stat",
-      "gridPos": {"h": 8, "w": 6, "x": 18, "y": 8},
-      "targets": [{"expr": "inframate_resolved_incidents", "legendFormat": "Resolved"}]
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "inframate_resolved_incidents",
+          "legendFormat": "Resolved"
+        }
+      ]
     },
     {
       "id": 6,
       "title": "Approval Rate (%)",
       "type": "stat",
-      "gridPos": {"h": 8, "w": 6, "x": 0, "y": 16},
-      "targets": [{"expr": "inframate_approval_rate_percent", "legendFormat": "Approval rate"}]
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "expr": "inframate_approval_rate_percent",
+          "legendFormat": "Approval rate"
+        }
+      ]
     },
     {
       "id": 7,
       "title": "Remediation Executions",
       "type": "stat",
-      "gridPos": {"h": 8, "w": 6, "x": 6, "y": 16},
-      "targets": [{"expr": "inframate_remediation_executions", "legendFormat": "Executions"}]
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 16
+      },
+      "targets": [
+        {
+          "expr": "inframate_remediation_executions",
+          "legendFormat": "Executions"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "InfraMate API Availability",
+      "type": "stat",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "expr": "probe_success",
+          "legendFormat": "API Availability"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN"
+                },
+                "1": {
+                  "text": "UP"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
     }
   ]
 }
