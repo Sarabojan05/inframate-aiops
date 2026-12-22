@@ -630,8 +630,40 @@ elif section == "Notification Centre":
 
         st.divider()
 
-        if notifications:
-            for item in notifications:
+        col1, col2 = st.columns(2)
+
+        status_filter = col1.selectbox(
+            "Filter by Status",
+            ["All", "Unread Only", "Read Only"]
+        )
+
+        type_filter = col2.selectbox(
+            "Filter by Type",
+            ["All", "Incident", "Alert", "Resolution"]
+        )
+
+        filtered_notifications = notifications
+
+        if status_filter == "Unread Only":
+            filtered_notifications = [
+                item for item in filtered_notifications
+                if not item.get("is_read")
+            ]
+        elif status_filter == "Read Only":
+            filtered_notifications = [
+                item for item in filtered_notifications
+                if item.get("is_read")
+            ]
+
+        if type_filter != "All":
+            filtered_notifications = [
+                item for item in filtered_notifications
+                if item.get("notification_type", "").lower()
+                == type_filter.lower()
+            ]
+
+        if filtered_notifications:
+            for item in filtered_notifications:
                 notification_id = item["notification_id"]
                 status = "Read" if item.get("is_read") else "Unread"
 
@@ -657,7 +689,7 @@ elif section == "Notification Centre":
                             read_response.raise_for_status()
                             st.rerun()
         else:
-            st.info("No notifications available yet.")
+            st.info("No notifications match the selected filters.")
 
     except requests.RequestException as error:
         st.error(f"Unable to load notifications: {error}")
