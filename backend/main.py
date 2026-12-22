@@ -433,3 +433,97 @@ def get_project_metrics():
         ),
         "recurring_incidents": recurring_count,
     }
+
+
+# --------------------------------------------------
+# PROMETHEUS ALERT WEBHOOK
+# --------------------------------------------------
+
+@app.post("/alerts")
+def receive_prometheus_alert(payload: dict):
+
+    created = []
+    skipped = []
+
+    for alert in payload.get("alerts", []):
+
+        if alert.get("status") != "firing":
+            continue
+
+        labels = alert.get("labels", {})
+        annotations = alert.get("annotations", {})
+
+        title = labels.get("alertname", "Infrastructure Alert")
+
+        severity = labels.get("severity", "medium").lower()
+
+        if severity == "warning":
+            severity = "medium"
+
+        if severity not in ["low", "medium", "high", "critical"]:
+            severity = "medium"
+
+        description = annotations.get(
+            "description",
+            annotations.get("summary", "Prometheus detected an issue.")
+        )
+
+        existing = get_all_incidents()
+
+        duplicate = any(
+            item.get("source") == "prometheus"
+            and item.get("title") == title
+            and item.get("status") not in ["resolved", "rejected"]
+            for item in existing
+        )
+
+        if duplicate:
+            skipped.append(title)
+            continue
+
+        incident_data = IncidentCreate(
+            title=title,
+            description=description,
+            severity=severity,
+            source="prometheus",
+        )
+
+        incident = create_incident(incident_data)
+        created.append(incident.incident_id)
+
+    return {
+        "message": "Prometheus alerts processed",
+        "created_incidents": created,
+        "skipped_duplicates": skipped,
+    }
+
+
+# --------------------------------------------------
+# PROMETHEUS COMPATIBLE METRICS
+# --------------------------------------------------
+
+@app.get("/prometheus-metrics")
+def prometheus_compatible_metrics():
+    from fastapi.responses import Response
+
+    metrics = get_project_metrics()
+
+    output = [
+        "# HELP inframate_total_incidents Total incidents",
+        "# TYPE inframate_total_incidents gauge",
+        f"inframate_total_incidents {metrics['total_incidents']}",
+        "# HELP inframate_resolved_incidents Resolved incidents",
+        "# TYPE inframate_resolved_incidents gauge",
+        f"inframate_resolved_incidents {metrics['resolved_incidents']}",
+        "# HELP inframate_approval_rate_percent Approval rate",
+        "# TYPE inframate_approval_rate_percent gauge",
+        f"inframate_approval_rate_percent {metrics['approval_rate_percent'] or 0}",
+        "# HELP inframate_remediation_executions Remediation executions",
+        "# TYPE inframate_remediation_executions gauge",
+        f"inframate_remediation_executions {metrics['remediation_executions']}",
+    ]
+
+    return Response(
+        content="\n".join(output) + "\n",
+        media_type="text/plain; version=0.0.4",
+    )
