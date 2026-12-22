@@ -11,6 +11,14 @@ ALLOWED_STATUSES = {
     "rejected",
 }
 
+ALLOWED_TRANSITIONS = {
+    "open": {"investigating", "approved"},
+    "investigating": {"approved", "rejected", "open"},
+    "approved": {"resolved"},
+    "rejected": {"open"},
+    "resolved": set(),
+}
+
 
 def update_incident_status(incident_id, new_status):
 
@@ -31,6 +39,12 @@ def update_incident_status(incident_id, new_status):
 
         if old_status == new_status:
             return dict(current)
+
+        if new_status not in ALLOWED_TRANSITIONS.get(old_status, set()):
+            raise ValueError(
+                f"Transition from '{old_status}' to "
+                f"'{new_status}' is not allowed."
+            )
 
         changed_at = datetime.now(timezone.utc).isoformat()
 
@@ -53,12 +67,7 @@ def update_incident_status(incident_id, new_status):
             )
             VALUES (?, ?, ?, ?)
             """,
-            (
-                incident_id,
-                old_status,
-                new_status,
-                changed_at,
-            ),
+            (incident_id, old_status, new_status, changed_at),
         )
 
         connection.commit()

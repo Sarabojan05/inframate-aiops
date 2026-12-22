@@ -154,34 +154,37 @@ def change_incident_status(
     incident_id: str,
     data: IncidentStatusUpdate,
 ):
-    allowed_statuses = [
-        "open",
-        "investigating",
-        "approved",
-        "resolved",
-        "rejected",
-    ]
-
     new_status = data.status.lower()
 
-    if new_status not in allowed_statuses:
+    if new_status not in {
+        "open", "investigating", "approved",
+        "resolved", "rejected",
+    }:
         raise HTTPException(
             status_code=400,
             detail="Invalid incident status",
         )
 
-    updated_incident = update_incident_status(
-        incident_id,
-        new_status,
-    )
+    existing = get_incident(incident_id)
 
-    if not updated_incident:
+    if not existing:
         raise HTTPException(
             status_code=404,
             detail="Incident not found",
         )
 
-    if new_status == "resolved":
+    try:
+        updated_incident = update_incident_status(
+            incident_id,
+            new_status,
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=409,
+            detail=str(error),
+        )
+
+    if new_status == "resolved" and existing["status"] != "resolved":
         create_notification(
             incident_id,
             "Incident resolved",
