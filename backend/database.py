@@ -143,3 +143,16 @@ def mark_notification_read(notification_id):
         """, (notification_id,))
 
         return cursor.rowcount > 0
+
+
+def mark_all_notifications_read():
+    initialize_notifications_table()
+
+    with get_connection() as connection:
+        cursor = connection.execute("""
+            UPDATE notifications
+            SET is_read = 1
+            WHERE is_read = 0
+        """)
+
+        return cursor.rowcount

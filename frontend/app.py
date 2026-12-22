@@ -608,8 +608,22 @@ elif section == "Notification Centre":
     st.header("Notification Centre")
     st.caption("Infrastructure alerts and incident updates")
 
-    if st.button("Refresh Notifications"):
+    col_refresh, col_read_all = st.columns(2)
+
+    if col_refresh.button("Refresh Notifications"):
         st.rerun()
+
+    if col_read_all.button("Mark All as Read"):
+        try:
+            response = requests.patch(
+                f"{API_BASE_URL}/notifications/read-all",
+                timeout=15
+            )
+            response.raise_for_status()
+            st.success("All notifications marked as read.")
+            st.rerun()
+        except requests.RequestException as error:
+            st.error(f"Update failed: {error}")
 
     try:
         response = requests.get(
@@ -624,9 +638,37 @@ elif section == "Notification Centre":
             if not item.get("is_read")
         )
 
-        col1, col2 = st.columns(2)
+        read_count = len(notifications) - unread
+
+        incident_count = sum(
+            1 for item in notifications
+            if item.get("notification_type") == "incident"
+        )
+
+        alert_count = sum(
+            1 for item in notifications
+            if item.get("notification_type") == "alert"
+        )
+
+        resolution_count = sum(
+            1 for item in notifications
+            if item.get("notification_type") == "resolution"
+        )
+
+        read_percentage = (
+            round((read_count / len(notifications)) * 100, 1)
+            if notifications else 0
+        )
+
+        col1, col2, col3 = st.columns(3)
         col1.metric("Total Notifications", len(notifications))
         col2.metric("Unread Notifications", unread)
+        col3.metric("Read Percentage", f"{read_percentage}%")
+
+        col4, col5, col6 = st.columns(3)
+        col4.metric("Incident Notifications", incident_count)
+        col5.metric("Prometheus Alerts", alert_count)
+        col6.metric("Resolution Notifications", resolution_count)
 
         st.divider()
 

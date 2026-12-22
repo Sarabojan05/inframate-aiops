@@ -577,3 +577,15 @@ def read_notification(notification_id: int):
         )
 
     return {"message": "Notification marked as read"}
+
+
+@app.patch("/notifications/read-all")
+def read_all_notifications():
+    from backend.database import mark_all_notifications_read
+
+    updated = mark_all_notifications_read()
+
+    return {
+        "message": "All notifications marked as read",
+        "updated_count": updated,
+    }
