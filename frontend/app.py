@@ -174,6 +174,30 @@ if section == "Overview":
     col5.metric("Resolved", resolved_count)
     col6.metric("Rejected", rejected_count)
 
+
+    st.subheader("Incident Analytics")
+
+    metrics = api_get("/metrics") or {}
+
+    status_data = metrics.get("status_breakdown", {})
+    severity_data = metrics.get("severity_breakdown", {})
+
+    chart1, chart2 = st.columns(2)
+
+    with chart1:
+        st.markdown("**Incidents by Status**")
+        if status_data:
+            st.bar_chart(pd.Series(status_data, name="Incidents"))
+        else:
+            st.info("No status analytics available.")
+
+    with chart2:
+        st.markdown("**Incidents by Severity**")
+        if severity_data:
+            st.bar_chart(pd.Series(severity_data, name="Incidents"))
+        else:
+            st.info("No severity analytics available.")
+
     st.divider()
 
     st.subheader("Recent Incidents")
