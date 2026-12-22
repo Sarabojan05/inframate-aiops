@@ -11,6 +11,64 @@ load_dotenv(BASE_DIR / ".env")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:1b")
 
 
+def extract_response_content(response):
+
+    # Support dictionary responses.
+    if isinstance(response, dict):
+        message = response.get("message", {})
+
+        if isinstance(message, dict):
+            return message.get("content", "")
+
+        return getattr(message, "content", "")
+
+    # Support Ollama response objects.
+    message = getattr(response, "message", None)
+
+    if message is not None:
+        return getattr(message, "content", "")
+
+    return ""
+
+
+def validate_ai_summary(result):
+
+    if not isinstance(result, dict):
+        return False
+
+    required_fields = {
+        "incident_overview": str,
+        "findings": list,
+        "possible_root_cause": str,
+        "recommended_next_steps": list,
+    }
+
+    for field, expected_type in required_fields.items():
+
+        if not isinstance(result.get(field), expected_type):
+            return False
+
+    if not all(
+        isinstance(item, str)
+        for item in result["findings"]
+    ):
+        return False
+
+    if not all(
+        isinstance(item, str)
+        for item in result["recommended_next_steps"]
+    ):
+        return False
+
+    if not result["incident_overview"].strip():
+        return False
+
+    if not result["possible_root_cause"].strip():
+        return False
+
+    return True
+
+
 def generate_ai_summary(incident, evidence, runbooks):
 
     context = {
@@ -28,17 +86,24 @@ def generate_ai_summary(incident, evidence, runbooks):
     prompt = f"""
 You are InfraMate, an infrastructure incident investigation assistant.
 
-Analyse the supplied incident, evidence and runbooks.
+Analyse the supplied incident, collected evidence and relevant runbooks.
 
-Strict rules:
-- Use only supplied evidence.
-- Never invent investigation results.
-- Clearly separate confirmed findings from possible causes.
-- Do not recommend cleanup when the measured threshold is not exceeded.
-- Do not execute commands or perform remediation.
-- Human approval is mandatory for every remediation.
+STRICT RULES:
+
+1. Use only the supplied evidence.
+2. Never invent investigation results.
+3. Clearly distinguish confirmed findings from possible causes.
+4. Do not recommend cleanup if the measured storage threshold
+   has not been exceeded.
+5. Do not claim a service is stopped unless evidence confirms it.
+6. Do not execute commands or perform remediation.
+7. Human approval is mandatory for every remediation.
+8. If evidence is insufficient, explicitly say further
+   investigation is required.
+9. Keep findings and recommendations clear and concise.
 
 Return valid JSON with exactly these keys:
+
 incident_overview: string
 findings: array of strings
 possible_root_cause: string
@@ -48,67 +113,76 @@ remediation_executed: boolean
 analysis_type: string
 
 Incident information:
-{json.dumps(context, indent=2)}
+
+{json.dumps(context, indent=2, default=str)}
 """
 
     try:
+
+        print(
+            f"InfraMate AI: Requesting analysis using {OLLAMA_MODEL}"
+        )
+
         response = ollama.chat(
             model=OLLAMA_MODEL,
             messages=[
-                {"role": "user", "content": prompt}
+                {
+                    "role": "user",
+                    "content": prompt,
+                }
             ],
             format="json",
-            options={"temperature": 0.1},
+            options={
+                "temperature": 0.1,
+            },
         )
 
-        result = json.loads(
-            response["message"]["content"]
-        )
+        content = extract_response_content(response)
 
-        # Validate the response structure.
-        if not isinstance(result, dict):
+        if not content:
+            print("InfraMate AI: Ollama returned empty content.")
             return None
 
-        if not isinstance(result.get("incident_overview"), str):
+        result = json.loads(content)
+
+        if not validate_ai_summary(result):
+            print("InfraMate AI: Invalid response structure.")
             return None
 
-        if not isinstance(result.get("findings"), list):
-            return None
+        # Prevent actual cleanup instructions when threshold is normal.
+        disk = evidence.get(
+            "evidence", {}
+        ).get("disk_usage")
 
-        if not all(
-            isinstance(item, str)
-            for item in result["findings"]
-        ):
-            return None
+        if disk and not disk.get("threshold_exceeded", False):
 
-        if not isinstance(result.get("possible_root_cause"), str):
-            return None
-
-        if not isinstance(result.get("recommended_next_steps"), list):
-            return None
-
-        if not all(
-            isinstance(item, str)
-            for item in result["recommended_next_steps"]
-        ):
-            return None
-
-        # Prevent cleanup recommendations when threshold is normal.
-        disk = evidence.get("evidence", {}).get("disk_usage")
-
-        if disk and not disk["threshold_exceeded"]:
-            risky_words = (
-                "delete",
-                "remove",
-                "cleanup",
-                "clean up",
+            risky_phrases = (
+                "delete files",
+                "remove files",
+                "delete logs",
+                "remove logs",
+                "clean up the logs",
+                "clean up files",
+                "perform cleanup",
+                "run cleanup",
             )
 
             recommendations = " ".join(
                 result["recommended_next_steps"]
             ).lower()
 
-            if any(word in recommendations for word in risky_words):
+            print(
+                "InfraMate AI recommendations:",
+                recommendations
+            )
+
+            if any(
+                phrase in recommendations
+                for phrase in risky_phrases
+            ):
+                print(
+                    "InfraMate AI: Unsafe cleanup instruction rejected."
+                )
                 return None
 
         # Enforce safety fields in application code.
@@ -116,8 +190,20 @@ Incident information:
         result["remediation_executed"] = False
         result["analysis_type"] = "local_llm_analysis"
 
+        print("InfraMate AI: Analysis completed successfully.")
+
         return result
 
+    except json.JSONDecodeError as error:
+
+        print(f"InfraMate AI: Invalid JSON response: {error}")
+        return None
+
     except Exception as error:
-        print(f"Local AI analysis unavailable: {error}")
+
+        print(
+            f"InfraMate AI unavailable: "
+            f"{type(error).__name__}: {error}"
+        )
+
         return None
