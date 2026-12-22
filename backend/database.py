@@ -87,3 +87,59 @@ def initialize_history_table():
             )
         """)
         connection.commit()
+
+
+# --------------------------------------------------
+# NOTIFICATION MANAGEMENT
+# --------------------------------------------------
+
+def initialize_notifications_table():
+    with get_connection() as connection:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS notifications (
+                notification_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                incident_id TEXT,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                notification_type TEXT NOT NULL,
+                is_read INTEGER DEFAULT 0,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+
+def create_notification(incident_id, title, message, notification_type):
+    initialize_notifications_table()
+
+    with get_connection() as connection:
+        connection.execute("""
+            INSERT INTO notifications
+            (incident_id, title, message, notification_type)
+            VALUES (?, ?, ?, ?)
+        """, (incident_id, title, message, notification_type))
+
+
+def fetch_notifications():
+    initialize_notifications_table()
+
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT *
+            FROM notifications
+            ORDER BY notification_id DESC
+        """).fetchall()
+
+        return [dict(row) for row in rows]
+
+
+def mark_notification_read(notification_id):
+    initialize_notifications_table()
+
+    with get_connection() as connection:
+        cursor = connection.execute("""
+            UPDATE notifications
+            SET is_read = 1
+            WHERE notification_id = ?
+        """, (notification_id,))
+
+        return cursor.rowcount > 0

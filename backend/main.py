@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from backend.database import (
+    create_notification,
     initialize_database,
     initialize_history_table,
 )
@@ -100,7 +101,16 @@ def add_incident(data: IncidentCreate):
 
     data.severity = data.severity.lower()
 
-    return create_incident(data)
+    incident = create_incident(data)
+
+    create_notification(
+        incident.get("incident_id"),
+        "New incident detected",
+        f"{incident.get('title', 'Infrastructure incident')} was created.",
+        "incident",
+    )
+
+    return incident
 
 
 @app.get("/incidents")
@@ -173,6 +183,14 @@ def change_incident_status(
         raise HTTPException(
             status_code=404,
             detail="Incident not found",
+        )
+
+    if new_status == "resolved":
+        create_notification(
+            incident_id,
+            "Incident resolved",
+            f"Incident {incident_id} has been successfully resolved.",
+            "resolution",
         )
 
     return {
@@ -491,6 +509,13 @@ def receive_prometheus_alert(payload: dict):
         incident = create_incident(incident_data)
         created.append(incident.incident_id)
 
+        create_notification(
+            incident.incident_id,
+            "Infrastructure alert detected",
+            f"Prometheus detected: {title}",
+            "alert",
+        )
+
     return {
         "message": "Prometheus alerts processed",
         "created_incidents": created,
@@ -527,3 +552,28 @@ def prometheus_compatible_metrics():
         content="\n".join(output) + "\n",
         media_type="text/plain; version=0.0.4",
     )
+
+
+# --------------------------------------------------
+# NOTIFICATION CENTRE
+# --------------------------------------------------
+
+@app.get("/notifications")
+def list_notifications():
+    from backend.database import fetch_notifications
+    return fetch_notifications()
+
+
+@app.patch("/notifications/{notification_id}/read")
+def read_notification(notification_id: int):
+    from backend.database import mark_notification_read
+
+    updated = mark_notification_read(notification_id)
+
+    if not updated:
+        raise HTTPException(
+            status_code=404,
+            detail="Notification not found",
+        )
+
+    return {"message": "Notification marked as read"}

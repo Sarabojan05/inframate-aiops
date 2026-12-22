@@ -120,6 +120,7 @@ section = st.sidebar.radio(
         "Approval Centre",
         "Remediation Centre",
         "Incident History",
+        "Notification Centre",
     ]
 )
 
@@ -567,6 +568,101 @@ elif section == "Incident History":
                 )
 
 # --------------------------------------------------
+    # PDF REPORT DOWNLOAD
+    # --------------------------------------------------
+
+    st.divider()
+    st.subheader("Download Incident Report")
+
+    if incident_lookup:
+
+        report_id = st.selectbox(
+            "Choose incident for PDF report",
+            list(incident_lookup.keys()),
+            key="pdf_report_incident"
+        )
+
+        if st.button("Generate PDF Report"):
+
+            try:
+                response = requests.get(
+                    f"{API_BASE_URL}/incidents/{report_id}/report",
+                    timeout=180
+                )
+                response.raise_for_status()
+
+                st.download_button(
+                    "Download Incident PDF",
+                    data=response.content,
+                    file_name=f"{report_id}_report.pdf",
+                    mime="application/pdf"
+                )
+
+            except requests.RequestException as error:
+                st.error(f"Report generation failed: {error}")
+
+
+# --------------------------------------------------
+elif section == "Notification Centre":
+
+    st.header("Notification Centre")
+    st.caption("Infrastructure alerts and incident updates")
+
+    if st.button("Refresh Notifications"):
+        st.rerun()
+
+    try:
+        response = requests.get(
+            f"{API_BASE_URL}/notifications",
+            timeout=15
+        )
+        response.raise_for_status()
+        notifications = response.json()
+
+        unread = sum(
+            1 for item in notifications
+            if not item.get("is_read")
+        )
+
+        col1, col2 = st.columns(2)
+        col1.metric("Total Notifications", len(notifications))
+        col2.metric("Unread Notifications", unread)
+
+        st.divider()
+
+        if notifications:
+            for item in notifications:
+                notification_id = item["notification_id"]
+                status = "Read" if item.get("is_read") else "Unread"
+
+                with st.container(border=True):
+                    st.subheader(item["title"])
+                    st.write(item["message"])
+                    st.caption(
+                        f"Type: {item['notification_type']} | "
+                        f"Status: {status} | "
+                        f"Created: {item['created_at']}"
+                    )
+
+                    if not item.get("is_read"):
+                        if st.button(
+                            "Mark as Read",
+                            key=f"read_{notification_id}"
+                        ):
+                            read_response = requests.patch(
+                                f"{API_BASE_URL}/notifications/"
+                                f"{notification_id}/read",
+                                timeout=15
+                            )
+                            read_response.raise_for_status()
+                            st.rerun()
+        else:
+            st.info("No notifications available yet.")
+
+    except requests.RequestException as error:
+        st.error(f"Unable to load notifications: {error}")
+
+
 # FOOTER
 # --------------------------------------------------
 
@@ -576,40 +672,3 @@ st.caption(
     "InfraMate | AI-powered Infrastructure Operations Assistant | "
     "Local AI | Evidence-based Investigation | Human Approval"
 )
-
-# --------------------------------------------------
-# PDF REPORT DOWNLOAD
-# --------------------------------------------------
-
-st.divider()
-st.subheader("Download Incident Report")
-
-if incident_lookup:
-
-    report_id = st.selectbox(
-        "Choose incident for PDF report",
-        list(incident_lookup.keys()),
-        key="pdf_report_incident"
-    )
-
-    if st.button("Generate PDF Report"):
-
-        try:
-            response = requests.get(
-                f"{API_BASE_URL}/incidents/{report_id}/report",
-                timeout=180
-            )
-            response.raise_for_status()
-
-            st.download_button(
-                "Download Incident PDF",
-                data=response.content,
-                file_name=f"{report_id}_report.pdf",
-                mime="application/pdf"
-            )
-
-        except requests.RequestException as error:
-            st.error(f"Report generation failed: {error}")
-
-else:
-    st.info("No incidents available for reports.")
