@@ -69,13 +69,24 @@ def index_runbooks():
 
 
 def _normalise(text):
-    return set(
-        re.findall(r"[a-z0-9]+", text.lower())
-    )
+    stopwords = {
+        "the", "a", "an", "and", "or", "is", "are",
+        "was", "were", "to", "of", "in", "for", "on",
+        "with", "this", "that", "incident", "issue",
+        "check", "service",
+    }
+
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    return {word for word in words if word not in stopwords}
 
 
 def search_runbooks(question, limit=3):
     if collection.count() == 0:
+        return []
+
+    question_words = _normalise(question)
+
+    if not question_words:
         return []
 
     results = collection.query(
@@ -83,24 +94,19 @@ def search_runbooks(question, limit=3):
         n_results=collection.count(),
     )
 
-    question_words = _normalise(question)
-
     matches = []
 
     for i, document in enumerate(results["documents"][0]):
         metadata = results["metadatas"][0][i] or {}
         filename = metadata.get("filename", "")
 
-        runbook_words = _normalise(
-            filename.replace("_", " ")
-            + " "
-            + document
+        # Match incident topics against runbook filenames,
+        # not generic words appearing in runbook content.
+        runbook_topics = _normalise(
+            Path(filename).stem.replace("_", " ")
         )
 
-        # Require at least one meaningful topic match.
-        overlap = question_words & runbook_words
-
-        if not overlap:
+        if not question_words.intersection(runbook_topics):
             continue
 
         matches.append({
@@ -109,8 +115,6 @@ def search_runbooks(question, limit=3):
             "distance": results["distances"][0][i],
         })
 
-    matches.sort(
-        key=lambda item: item["distance"]
-    )
+    matches.sort(key=lambda item: item["distance"])
 
     return matches[:max(0, limit)]
