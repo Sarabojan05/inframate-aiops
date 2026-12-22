@@ -1,7 +1,6 @@
 groups:
-  - name: inframate-infrastructure-alerts
+  - name: inframate-alerts
     rules:
-
       - alert: HighCPUUsage
         expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
         for: 2m
@@ -9,7 +8,6 @@ groups:
           severity: warning
         annotations:
           summary: "High CPU usage detected"
-          description: "CPU usage has exceeded 80% for 2 minutes."
 
       - alert: HighMemoryUsage
         expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
@@ -18,7 +16,6 @@ groups:
           severity: warning
         annotations:
           summary: "High memory usage detected"
-          description: "Memory usage has exceeded 85% for 2 minutes."
 
       - alert: HighDiskUsage
         expr: (1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"})) * 100 > 85
@@ -27,4 +24,12 @@ groups:
           severity: warning
         annotations:
           summary: "High disk usage detected"
-          description: "Disk usage has exceeded 85% for 2 minutes."
+
+      - alert: InfraMateAPIDown
+        expr: probe_success == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "InfraMate API is unavailable"
+          description: "Blackbox Exporter cannot successfully reach the InfraMate API."

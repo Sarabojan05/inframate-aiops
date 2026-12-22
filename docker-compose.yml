@@ -55,6 +55,20 @@ services:
       - prometheus
     restart: unless-stopped
 
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter:latest
+    container_name: inframate-blackbox
+    ports:
+      - "127.0.0.1:9115:9115"
+    volumes:
+      - ./monitoring/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    command:
+      - "--config.file=/etc/blackbox_exporter/config.yml"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
 volumes:
   prometheus_data:
   grafana_data:
