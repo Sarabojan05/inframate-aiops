@@ -149,6 +149,32 @@ Incident information:
             print("InfraMate AI: Invalid response structure.")
             return None
 
+        # Reject unsupported findings when no evidence or runbooks exist.
+        collected = evidence.get("evidence", evidence)
+
+        has_evidence = bool(collected) and any(
+            value is not None and value != [] and value != {}
+            for value in collected.values()
+        )
+
+        if not runbooks and not has_evidence:
+            print(
+                "InfraMate AI: Insufficient evidence. "
+                "Returning a safe investigation result."
+            )
+
+            result["findings"] = [
+                "No supporting infrastructure evidence was collected."
+            ]
+            result["possible_root_cause"] = (
+                "Root cause cannot be determined from the available evidence."
+            )
+            result["recommended_next_steps"] = [
+                "Collect relevant infrastructure metrics and service status.",
+                "Verify the original alert details.",
+                "Run the investigation again after collecting evidence.",
+            ]
+
         # Prevent actual cleanup instructions when threshold is normal.
         disk = evidence.get(
             "evidence", {}

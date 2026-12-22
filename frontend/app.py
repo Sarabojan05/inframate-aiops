@@ -309,6 +309,37 @@ elif section == "Investigation Centre":
 
             if result:
                 st.success("Investigation completed.")
+
+                st.subheader("AI Investigation Confidence")
+
+                score = result.get("confidence_score")
+                level = result.get("confidence_level", "Unknown")
+                basis = result.get("confidence_basis", "Not available")
+
+                if score is not None:
+                    col1, col2 = st.columns(2)
+
+                    col1.metric(
+                        "Confidence Score",
+                        f"{score}%"
+                    )
+
+                    col2.metric(
+                        "Confidence Level",
+                        level
+                    )
+
+                    st.progress(
+                        max(0, min(100, int(score))) / 100
+                    )
+
+                    st.caption(f"Confidence basis: {basis}")
+                else:
+                    st.warning(
+                        "Confidence score is unavailable for this investigation."
+                    )
+
+                st.subheader("Investigation Results")
                 st.json(result)
 
         st.divider()
