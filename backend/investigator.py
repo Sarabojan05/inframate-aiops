@@ -105,6 +105,51 @@ def build_investigation_summary(incident, evidence):
     return summary
 
 
+
+def calculate_confidence(evidence):
+    """
+    Calculate investigation confidence from collected evidence.
+    This measures evidence strength, not AI certainty.
+    """
+
+    status = evidence.get("root_cause_status")
+    checks = evidence.get("checks", [])
+
+    if status == "supported_by_evidence":
+        score = 90
+    elif status == "not_confirmed":
+        score = 45
+    else:
+        score = 25
+
+    if not checks:
+        score = min(score, 25)
+
+    if any(
+        check.get("status") in ("not_checked", "pending")
+        for check in checks
+    ):
+        score = min(score, 45)
+
+    if status == "requires_verification":
+        score = min(score, 35)
+
+    level = (
+        "High" if score >= 75
+        else "Medium" if score >= 40
+        else "Low"
+    )
+
+    return {
+        "confidence_score": score,
+        "confidence_level": level,
+        "confidence_basis": (
+            "Calculated from evidence collection and "
+            "root-cause verification status."
+        ),
+    }
+
+
 def investigate_incident(incident):
 
     title = incident["title"].lower()
@@ -266,5 +311,7 @@ def investigate_incident(incident):
 
         evidence["investigation_summary"] = fallback_summary
         evidence["ai_status"] = "fallback_rule_based"
+
+    evidence.update(calculate_confidence(evidence))
 
     return evidence
