@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -28,10 +28,42 @@ class Incident(BaseModel):
 
 
 def create_incident(data: IncidentCreate):
+    now = datetime.now(timezone.utc)
+
+    # Prevent identical incidents created within five minutes.
+    existing_incidents = fetch_all_incidents()
+
+    for existing in existing_incidents:
+        if (
+            existing["title"].strip().casefold()
+            == data.title.strip().casefold()
+            and existing["description"].strip().casefold()
+            == data.description.strip().casefold()
+            and existing["severity"].lower()
+            == data.severity.lower()
+            and existing["source"].lower()
+            == data.source.lower()
+        ):
+            try:
+                created_at = datetime.fromisoformat(
+                    existing["created_at"]
+                )
+
+                if created_at.tzinfo is None:
+                    created_at = created_at.replace(
+                        tzinfo=timezone.utc
+                    )
+
+                if now - created_at <= timedelta(minutes=5):
+                    return Incident(**existing)
+
+            except (ValueError, TypeError):
+                continue
+
     incident = Incident(
         **data.model_dump(),
         incident_id=f"INC-{uuid4().hex[:8].upper()}",
-        created_at=datetime.now(timezone.utc).isoformat(),
+        created_at=now.isoformat(),
     )
 
     save_incident(incident)
