@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 
 import chromadb
@@ -67,24 +68,49 @@ def index_runbooks():
     }
 
 
+def _normalise(text):
+    return set(
+        re.findall(r"[a-z0-9]+", text.lower())
+    )
+
+
 def search_runbooks(question, limit=3):
     if collection.count() == 0:
         return []
 
     results = collection.query(
         query_texts=[question],
-        n_results=min(limit, collection.count()),
+        n_results=collection.count(),
     )
+
+    question_words = _normalise(question)
 
     matches = []
 
-    for i, document in enumerate(
-        results["documents"][0]
-    ):
+    for i, document in enumerate(results["documents"][0]):
+        metadata = results["metadatas"][0][i] or {}
+        filename = metadata.get("filename", "")
+
+        runbook_words = _normalise(
+            filename.replace("_", " ")
+            + " "
+            + document
+        )
+
+        # Require at least one meaningful topic match.
+        overlap = question_words & runbook_words
+
+        if not overlap:
+            continue
+
         matches.append({
             "content": document,
-            "metadata": results["metadatas"][0][i],
+            "metadata": metadata,
             "distance": results["distances"][0][i],
         })
 
-    return matches
+    matches.sort(
+        key=lambda item: item["distance"]
+    )
+
+    return matches[:max(0, limit)]
