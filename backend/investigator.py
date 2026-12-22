@@ -15,6 +15,10 @@ def build_investigation_summary(incident, evidence):
         "reported_issue": incident["description"],
         "findings": [],
         "possible_root_cause": evidence["possible_cause"],
+        "root_cause_status": evidence.get(
+            "root_cause_status",
+            "requires_verification",
+        ),
         "recommended_next_steps": [],
         "approval_required": True,
         "remediation_executed": False,
@@ -30,7 +34,12 @@ def build_investigation_summary(incident, evidence):
             f"{disk['total_size_mb']} MB."
         )
 
+        summary["findings"].append(
+            f"Total demo log files found: {disk['file_count']}."
+        )
+
         if disk["threshold_exceeded"]:
+
             summary["findings"].append(
                 f"The configured threshold of "
                 f"{disk['threshold_mb']} MB has been exceeded."
@@ -44,6 +53,7 @@ def build_investigation_summary(incident, evidence):
             ]
 
         else:
+
             summary["findings"].append(
                 f"The configured threshold of "
                 f"{disk['threshold_mb']} MB has not been exceeded."
@@ -55,10 +65,15 @@ def build_investigation_summary(incident, evidence):
                 "Continue monitoring the demo logs folder.",
             ]
 
-    if "nginx" in title or "nginx" in description:
+    elif "nginx" in title or "nginx" in description:
 
         summary["findings"].append(
-            "Nginx service status has not yet been checked."
+            "Nginx service availability has not yet been verified."
+        )
+
+        summary["findings"].append(
+            "No service status or configuration evidence "
+            "has been collected during this investigation."
         )
 
         summary["recommended_next_steps"] = [
@@ -66,6 +81,25 @@ def build_investigation_summary(incident, evidence):
             "Validate the Nginx configuration.",
             "Review relevant service logs.",
             "Obtain human approval before restarting the service.",
+        ]
+
+    else:
+
+        summary["findings"].append(
+            "The incident has been registered and its description "
+            "has been reviewed."
+        )
+
+        summary["findings"].append(
+            "Additional service-specific evidence is required "
+            "to establish the root cause."
+        )
+
+        summary["recommended_next_steps"] = [
+            "Identify the affected infrastructure component.",
+            "Collect relevant service and monitoring evidence.",
+            "Compare the findings with the original alert.",
+            "Review relevant runbooks before selecting remediation.",
         ]
 
     return summary
@@ -85,9 +119,14 @@ def investigate_incident(incident):
         "incident_title": incident["title"],
         "checks": [],
         "possible_cause": "Further investigation required",
+        "root_cause_status": "requires_verification",
         "evidence": {},
         "recommended_runbooks": runbooks,
     }
+
+    # --------------------------------------------------
+    # DISK INVESTIGATION
+    # --------------------------------------------------
 
     if "disk" in title or "disk" in description:
 
@@ -122,11 +161,16 @@ def investigate_incident(incident):
         })
 
         if disk_data["threshold_exceeded"]:
+
             evidence["possible_cause"] = (
                 "The demo logs folder currently exceeds "
                 "the configured storage threshold."
             )
+
+            evidence["root_cause_status"] = "supported_by_evidence"
+
         else:
+
             evidence["possible_cause"] = (
                 "The current demo logs folder size is below "
                 "the configured threshold. The original alert "
@@ -134,39 +178,92 @@ def investigate_incident(incident):
                 "storage location. Further verification is required."
             )
 
-    if "nginx" in title or "nginx" in description:
+            evidence["root_cause_status"] = "not_confirmed"
+
+    # --------------------------------------------------
+    # NGINX INVESTIGATION
+    # --------------------------------------------------
+
+    elif "nginx" in title or "nginx" in description:
 
         evidence["checks"].append({
             "check": "Nginx service",
             "purpose": "Verify whether the web service is running.",
+            "status": "not_checked",
         })
 
         evidence["checks"].append({
             "check": "Port 8080",
             "purpose": "Verify application availability.",
+            "status": "not_checked",
         })
 
         evidence["possible_cause"] = (
-            "The Nginx service may be stopped or unavailable."
+            "Nginx availability is a possible cause, "
+            "but service status and application connectivity "
+            "have not yet been verified."
         )
 
-    # First build a safe fallback summary.
+        evidence["root_cause_status"] = "not_confirmed"
+
+    # --------------------------------------------------
+    # GENERAL INCIDENT INVESTIGATION
+    # --------------------------------------------------
+
+    else:
+
+        evidence["checks"].append({
+            "check": "Incident description",
+            "result": incident["description"],
+            "status": "reviewed",
+        })
+
+        evidence["checks"].append({
+            "check": "Service-specific evidence",
+            "result": "Additional investigation required",
+            "status": "pending",
+        })
+
+        evidence["possible_cause"] = (
+            "The root cause cannot yet be established from "
+            "the available incident information."
+        )
+
+        evidence["root_cause_status"] = "requires_verification"
+
+    # --------------------------------------------------
+    # BUILD RULE-BASED FALLBACK SUMMARY
+    # --------------------------------------------------
+
     fallback_summary = build_investigation_summary(
         incident,
         evidence,
     )
 
-    # Ask the local LLM to analyse the incident.
-    ai_summary = generate_ai_summary(
-        incident,
-        evidence,
-        runbooks,
-    )
+    # --------------------------------------------------
+    # LOCAL AI ANALYSIS
+    # --------------------------------------------------
+
+    try:
+
+        ai_summary = generate_ai_summary(
+            incident,
+            evidence,
+            runbooks,
+        )
+
+    except Exception as error:
+
+        print(f"AI investigation unavailable: {error}")
+        ai_summary = None
 
     if ai_summary:
+
         evidence["investigation_summary"] = ai_summary
         evidence["ai_status"] = "success"
+
     else:
+
         evidence["investigation_summary"] = fallback_summary
         evidence["ai_status"] = "fallback_rule_based"
 
