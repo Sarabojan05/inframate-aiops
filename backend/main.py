@@ -280,3 +280,156 @@ def remediation_history(incident_id: str):
         "total_executions": len(history),
         "history": history,
     }
+
+
+# --------------------------------------------------
+# INCIDENT PDF REPORT
+# --------------------------------------------------
+
+@app.get("/incidents/{incident_id}/report")
+def download_incident_report(incident_id: str):
+
+    from fastapi.responses import FileResponse
+    from backend.pdf_report import generate_incident_pdf
+
+    incident = get_incident(incident_id)
+
+    if not incident:
+        raise HTTPException(
+            status_code=404,
+            detail="Incident not found"
+        )
+
+    investigation = investigate_incident(incident)
+
+    history = get_incident_history(incident_id)
+
+    remediation = get_remediation_history(incident_id)
+
+    report_path = generate_incident_pdf(
+        incident,
+        investigation,
+        history,
+        remediation,
+    )
+
+    return FileResponse(
+        path=str(report_path),
+        media_type="application/pdf",
+        filename=f"{incident_id}_report.pdf",
+    )
+
+
+# --------------------------------------------------
+# PROJECT KPI METRICS
+# --------------------------------------------------
+
+@app.get("/metrics")
+def get_project_metrics():
+
+    from datetime import datetime, timezone
+    from collections import Counter
+    from backend.database import fetch_all_incidents
+
+    def parse_time(value):
+        if not value:
+            return None
+        try:
+            result = datetime.fromisoformat(
+                str(value).replace("Z", "+00:00")
+            )
+            if result.tzinfo:
+                result = result.astimezone(
+                    timezone.utc
+                ).replace(tzinfo=None)
+            return result
+        except (ValueError, TypeError):
+            return None
+
+    incidents = fetch_all_incidents()
+
+    total = len(incidents)
+    resolved = 0
+    resolution_minutes = []
+    approved_decisions = 0
+    rejected_decisions = 0
+    all_remediations = []
+
+    titles = Counter(
+        str(item.get("title", "")).strip().lower()
+        for item in incidents
+        if item.get("title")
+    )
+
+    recurring_count = sum(
+        count - 1
+        for count in titles.values()
+        if count > 1
+    )
+
+    for incident in incidents:
+
+        incident_id = incident["incident_id"]
+
+        history = get_incident_history(incident_id)
+
+        for entry in history:
+            new_status = entry.get("new_status")
+
+            if new_status == "approved":
+                approved_decisions += 1
+            elif new_status == "rejected":
+                rejected_decisions += 1
+
+        resolved_entries = [
+            entry for entry in history
+            if entry.get("new_status") == "resolved"
+        ]
+
+        if resolved_entries:
+            resolved += 1
+
+            created = parse_time(incident.get("created_at"))
+            completed = parse_time(
+                resolved_entries[-1].get("changed_at")
+            )
+
+            if created and completed and completed >= created:
+                resolution_minutes.append(
+                    (completed - created).total_seconds() / 60
+                )
+
+        remediation = get_remediation_history(incident_id)
+        all_remediations.extend(remediation)
+
+    decisions = approved_decisions + rejected_decisions
+
+    successful_remediations = sum(
+        1 for item in all_remediations
+        if item.get("verification_status") == "SUCCESS"
+    )
+
+    average_resolution = (
+        round(sum(resolution_minutes) / len(resolution_minutes), 2)
+        if resolution_minutes else None
+    )
+
+    return {
+        "total_incidents": total,
+        "resolved_incidents": resolved,
+        "average_resolution_minutes": average_resolution,
+        "approval_rate_percent": (
+            round(approved_decisions / decisions * 100, 2)
+            if decisions else None
+        ),
+        "remediation_executions": len(all_remediations),
+        "remediation_success_rate_percent": (
+            round(
+                successful_remediations /
+                len(all_remediations) * 100,
+                2
+            )
+            if all_remediations else None
+        ),
+        "recurring_incidents": recurring_count,
+    }

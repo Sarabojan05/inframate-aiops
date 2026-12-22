@@ -576,3 +576,40 @@ st.caption(
     "InfraMate | AI-powered Infrastructure Operations Assistant | "
     "Local AI | Evidence-based Investigation | Human Approval"
 )
+
+# --------------------------------------------------
+# PDF REPORT DOWNLOAD
+# --------------------------------------------------
+
+st.divider()
+st.subheader("Download Incident Report")
+
+if incident_lookup:
+
+    report_id = st.selectbox(
+        "Choose incident for PDF report",
+        list(incident_lookup.keys()),
+        key="pdf_report_incident"
+    )
+
+    if st.button("Generate PDF Report"):
+
+        try:
+            response = requests.get(
+                f"{API_BASE_URL}/incidents/{report_id}/report",
+                timeout=180
+            )
+            response.raise_for_status()
+
+            st.download_button(
+                "Download Incident PDF",
+                data=response.content,
+                file_name=f"{report_id}_report.pdf",
+                mime="application/pdf"
+            )
+
+        except requests.RequestException as error:
+            st.error(f"Report generation failed: {error}")
+
+else:
+    st.info("No incidents available for reports.")
