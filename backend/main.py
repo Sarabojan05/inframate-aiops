@@ -368,6 +368,16 @@ def get_project_metrics():
         if count > 1
     )
 
+    status_breakdown = Counter(
+        str(item.get("status", "open")).lower()
+        for item in incidents
+    )
+
+    severity_breakdown = Counter(
+        str(item.get("severity", "unknown")).lower()
+        for item in incidents
+    )
+
     for incident in incidents:
         incident_id = incident["incident_id"]
         history = get_incident_history(incident_id)
@@ -433,6 +443,8 @@ def get_project_metrics():
             if all_remediations else None
         ),
         "recurring_incidents": recurring_count,
+        "status_breakdown": dict(status_breakdown),
+        "severity_breakdown": dict(severity_breakdown),
     }
 
 
