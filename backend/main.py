@@ -1,5 +1,7 @@
 import os
 from pathlib import Path
+from datetime import datetime, timezone
+from collections import Counter
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -34,7 +36,6 @@ load_dotenv(BASE_DIR / ".env")
 APP_NAME = os.getenv("APP_NAME", "InfraMate")
 APP_ENV = os.getenv("APP_ENV", "development")
 
-# Initialize database tables.
 initialize_database()
 initialize_history_table()
 initialize_remediation_table()
@@ -85,7 +86,6 @@ def health_check():
 
 @app.post("/incidents", status_code=201)
 def add_incident(data: IncidentCreate):
-
     allowed_severities = [
         "low",
         "medium",
@@ -104,9 +104,9 @@ def add_incident(data: IncidentCreate):
     incident = create_incident(data)
 
     create_notification(
-        incident.get("incident_id"),
+        incident.incident_id,
         "New incident detected",
-        f"{incident.get('title', 'Infrastructure incident')} was created.",
+        f"{incident.title} was created.",
         "incident",
     )
 
@@ -115,7 +115,6 @@ def add_incident(data: IncidentCreate):
 
 @app.get("/incidents")
 def list_incidents():
-
     all_incidents = get_all_incidents()
 
     return {
@@ -126,7 +125,6 @@ def list_incidents():
 
 @app.get("/incidents/{incident_id}")
 def incident_details(incident_id: str):
-
     incident = get_incident(incident_id)
 
     if not incident:
@@ -140,7 +138,6 @@ def incident_details(incident_id: str):
 
 @app.post("/incidents/{incident_id}/investigate")
 def investigate(incident_id: str):
-
     incident = get_incident(incident_id)
 
     if not incident:
@@ -157,7 +154,6 @@ def change_incident_status(
     incident_id: str,
     data: IncidentStatusUpdate,
 ):
-
     allowed_statuses = [
         "open",
         "investigating",
@@ -201,7 +197,6 @@ def change_incident_status(
 
 @app.get("/incidents/{incident_id}/history")
 def incident_history(incident_id: str):
-
     incident = get_incident(incident_id)
 
     if not incident:
@@ -220,7 +215,7 @@ def incident_history(incident_id: str):
 
 
 # --------------------------------------------------
-# Remediation Execution
+# REMEDIATION EXECUTION
 # --------------------------------------------------
 
 @app.post("/incidents/{incident_id}/remediate")
@@ -228,7 +223,6 @@ def remediate_incident(
     incident_id: str,
     data: RemediationRequest,
 ):
-
     incident = get_incident(incident_id)
 
     if not incident:
@@ -250,7 +244,6 @@ def remediate_incident(
         )
 
     try:
-
         result = run_approved_remediation(
             incident_id,
             data.playbook_name,
@@ -262,27 +255,17 @@ def remediate_incident(
         }
 
     except ValueError as error:
-        raise HTTPException(
-            status_code=400,
-            detail=str(error),
-        )
+        raise HTTPException(status_code=400, detail=str(error))
 
     except PermissionError as error:
-        raise HTTPException(
-            status_code=403,
-            detail=str(error),
-        )
+        raise HTTPException(status_code=403, detail=str(error))
 
     except FileNotFoundError as error:
-        raise HTTPException(
-            status_code=404,
-            detail=str(error),
-        )
+        raise HTTPException(status_code=404, detail=str(error))
 
 
 @app.get("/incidents/{incident_id}/remediation-history")
 def remediation_history(incident_id: str):
-
     incident = get_incident(incident_id)
 
     if not incident:
@@ -306,7 +289,6 @@ def remediation_history(incident_id: str):
 
 @app.get("/incidents/{incident_id}/report")
 def download_incident_report(incident_id: str):
-
     from fastapi.responses import FileResponse
     from backend.pdf_report import generate_incident_pdf
 
@@ -315,13 +297,11 @@ def download_incident_report(incident_id: str):
     if not incident:
         raise HTTPException(
             status_code=404,
-            detail="Incident not found"
+            detail="Incident not found",
         )
 
     investigation = investigate_incident(incident)
-
     history = get_incident_history(incident_id)
-
     remediation = get_remediation_history(incident_id)
 
     report_path = generate_incident_pdf(
@@ -345,26 +325,26 @@ def download_incident_report(incident_id: str):
 @app.get("/metrics")
 def get_project_metrics():
 
-    from datetime import datetime, timezone
-    from collections import Counter
-    from backend.database import fetch_all_incidents
-
     def parse_time(value):
         if not value:
             return None
+
         try:
             result = datetime.fromisoformat(
                 str(value).replace("Z", "+00:00")
             )
+
             if result.tzinfo:
                 result = result.astimezone(
                     timezone.utc
                 ).replace(tzinfo=None)
+
             return result
+
         except (ValueError, TypeError):
             return None
 
-    incidents = fetch_all_incidents()
+    incidents = get_all_incidents()
 
     total = len(incidents)
     resolved = 0
@@ -386,9 +366,7 @@ def get_project_metrics():
     )
 
     for incident in incidents:
-
         incident_id = incident["incident_id"]
-
         history = get_incident_history(incident_id)
 
         for entry in history:
@@ -428,7 +406,10 @@ def get_project_metrics():
     )
 
     average_resolution = (
-        round(sum(resolution_minutes) / len(resolution_minutes), 2)
+        round(
+            sum(resolution_minutes) / len(resolution_minutes),
+            2,
+        )
         if resolution_minutes else None
     )
 
@@ -443,9 +424,8 @@ def get_project_metrics():
         "remediation_executions": len(all_remediations),
         "remediation_success_rate_percent": (
             round(
-                successful_remediations /
-                len(all_remediations) * 100,
-                2
+                successful_remediations / len(all_remediations) * 100,
+                2,
             )
             if all_remediations else None
         ),
@@ -471,7 +451,10 @@ def receive_prometheus_alert(payload: dict):
         labels = alert.get("labels", {})
         annotations = alert.get("annotations", {})
 
-        title = labels.get("alertname", "Infrastructure Alert")
+        title = labels.get(
+            "alertname",
+            "Infrastructure Alert",
+        )
 
         severity = labels.get("severity", "medium").lower()
 
@@ -483,7 +466,10 @@ def receive_prometheus_alert(payload: dict):
 
         description = annotations.get(
             "description",
-            annotations.get("summary", "Prometheus detected an issue.")
+            annotations.get(
+                "summary",
+                "Prometheus detected an issue.",
+            ),
         )
 
         existing = get_all_incidents()
@@ -507,6 +493,7 @@ def receive_prometheus_alert(payload: dict):
         )
 
         incident = create_incident(incident_data)
+
         created.append(incident.incident_id)
 
         create_notification(
