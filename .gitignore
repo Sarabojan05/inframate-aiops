@@ -18,3 +18,12 @@ demo-logs/*
 !demo-logs/.gitkeep
 
 .pytest_cache/
+
+# Backup files
+*.backup
+*.history-backup
+*.premium-backup
+*~
+
+# Generated dashboard data
+frontend/health_history.json
