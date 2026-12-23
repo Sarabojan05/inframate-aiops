@@ -1,0 +1,25 @@
+---
+- name: Read-only Nginx diagnostics
+  hosts: localhost
+  gather_facts: false
+
+  tasks:
+    - name: Check Nginx service state
+      ansible.builtin.command: systemctl is-active nginx
+      register: nginx_service
+      changed_when: false
+      failed_when: false
+
+    - name: Display Nginx service state
+      ansible.builtin.debug:
+        msg: "Nginx service state: {{ nginx_service.stdout | default('unavailable') }}"
+
+    - name: Check Nginx configuration
+      ansible.builtin.command: nginx -t
+      register: nginx_config
+      changed_when: false
+      failed_when: false
+
+    - name: Display configuration check result
+      ansible.builtin.debug:
+        msg: "Nginx configuration check exit code: {{ nginx_config.rc }}"

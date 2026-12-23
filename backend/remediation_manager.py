@@ -12,6 +12,9 @@ ALLOWED_PLAYBOOKS = {
     "cleanup_demo_logs": (
         BASE_DIR / "ansible/playbooks/cleanup_demo_logs.yml"
     ),
+    "check_nginx": (
+        BASE_DIR / "ansible/playbooks/check_nginx.yml"
+    ),
 }
 
 
@@ -147,9 +150,20 @@ def run_approved_remediation(incident_id, playbook_name):
             incident["description"]
         ).lower()
 
-        if "disk" not in incident_text:
+        if (
+            playbook_name == "cleanup_demo_logs"
+            and "disk" not in incident_text
+        ):
             raise PermissionError(
                 "Cleanup playbook is restricted to disk incidents"
+            )
+
+        if (
+            playbook_name == "check_nginx"
+            and "nginx" not in incident_text
+        ):
+            raise PermissionError(
+                "Nginx check is restricted to Nginx incidents"
             )
 
     # Capture evidence before execution.
@@ -206,24 +220,28 @@ def run_approved_remediation(incident_id, playbook_name):
     # VERIFICATION
     # --------------------------------------------------
 
-    if execution_status != "success":
-
-        verification_status = "FAILED"
-
-    elif before["file_count"] == 0:
-
+    if playbook_name == "check_nginx":
         verification_status = "NOT_REQUIRED"
 
-    elif (
-        after["file_count"] <= before["file_count"]
-        and after["total_size_bytes"] <= before["total_size_bytes"]
-    ):
-
-        verification_status = "SUCCESS"
-
     else:
+        if execution_status != "success":
 
-        verification_status = "FAILED"
+            verification_status = "FAILED"
+
+        elif before["file_count"] == 0:
+
+            verification_status = "NOT_REQUIRED"
+
+        elif (
+            after["file_count"] <= before["file_count"]
+            and after["total_size_bytes"] <= before["total_size_bytes"]
+        ):
+
+            verification_status = "SUCCESS"
+
+        else:
+
+            verification_status = "FAILED"
 
     # A successful Ansible run is not enough if verification fails.
     if verification_status == "FAILED":

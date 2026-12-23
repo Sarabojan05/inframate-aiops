@@ -19,6 +19,184 @@ st.set_page_config(
     layout="wide"
 )
 
+
+# --------------------------------------------------
+# INFRAMATE PREMIUM DESIGN SYSTEM
+# --------------------------------------------------
+
+st.markdown("""
+<style>
+
+/* Premium incident tables */
+[data-testid="stDataFrame"] {
+    background: #122137;
+    border: 1px solid #344d6b;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+/* Premium section containers */
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background: rgba(20, 36, 58, 0.55);
+    border: 1px solid #304762;
+    border-radius: 14px;
+}
+
+/* Premium form styling */
+[data-testid="stForm"] {
+    background: rgba(20, 36, 58, 0.65);
+    border: 1px solid #304762;
+    border-radius: 14px;
+    padding: 20px;
+}
+
+.stApp {
+    background:
+        radial-gradient(ellipse at top left, #172c4a 0%, transparent 42%),
+        linear-gradient(135deg, #080f1c 0%, #0d1728 55%, #101d30 100%);
+    color: #e6edf7;
+}
+
+[data-testid="stAppViewContainer"] {
+    background: transparent;
+}
+
+.main .block-container {
+    max-width: 1550px;
+    padding: 2rem 2.5rem 3rem;
+}
+
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #101b2d, #0b1422);
+    border-right: 1px solid #263a55;
+}
+
+[data-testid="stSidebar"] > div:first-child {
+    background: transparent;
+}
+
+h1 {
+    color: #f0f6ff !important;
+    font-size: 2.35rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -1px;
+}
+
+h2, h3 {
+    color: #e1edff !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.3px;
+}
+
+p, label, .stMarkdown {
+    color: #c2d0e2;
+}
+
+[data-testid="stMetric"] {
+    background: linear-gradient(145deg, #192b43, #122137);
+    border: 1px solid #304762;
+    border-radius: 16px;
+    padding: 22px 20px;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.18);
+    transition: all 0.2s ease;
+}
+
+[data-testid="stMetric"]:hover {
+    border-color: #3998e8;
+    transform: translateY(-2px);
+}
+
+[data-testid="stMetricLabel"] {
+    color: #a9bdd5 !important;
+    font-size: 0.9rem;
+}
+
+[data-testid="stMetricValue"] {
+    color: #75c2ff !important;
+    font-size: 2rem;
+    font-weight: 800;
+}
+
+.stButton > button,
+.stFormSubmitButton > button {
+    background: linear-gradient(110deg, #1976d2, #168fc5);
+    color: #ffffff;
+    border: 1px solid #328fd5;
+    border-radius: 10px;
+    padding: 0.55rem 1.2rem;
+    font-weight: 650;
+    transition: all 0.2s ease;
+}
+
+.stButton > button:hover,
+.stFormSubmitButton > button:hover {
+    background: linear-gradient(110deg, #258eea, #20a6d9);
+    color: white;
+    border-color: #66bdff;
+    transform: translateY(-1px);
+}
+
+input, textarea {
+    background-color: #14243a !important;
+    color: #eaf3ff !important;
+    border-radius: 9px !important;
+}
+
+[data-baseweb="select"] > div {
+    background-color: #14243a;
+    border-color: #304762;
+    border-radius: 9px;
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid #304762;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+[data-testid="stAlert"] {
+    border-radius: 12px;
+    border: 1px solid #304762;
+}
+
+[data-testid="stExpander"] {
+    background: #14243a;
+    border: 1px solid #304762;
+    border-radius: 12px;
+}
+
+[data-testid="stProgressBar"] > div > div {
+    background: linear-gradient(90deg, #168bd2, #4bc7ed);
+}
+
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h1 {
+    color: #75c2ff !important;
+    font-size: 1.8rem !important;
+}
+
+[data-testid="stSidebar"] [role="radiogroup"] label {
+    padding: 8px 10px;
+    border-radius: 9px;
+}
+
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {
+    background: #1c3049;
+}
+
+hr {
+    border-color: #304762;
+}
+
+::selection {
+    background: #1976d2;
+    color: white;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
 # --------------------------------------------------
 # API FUNCTIONS
 # --------------------------------------------------
@@ -72,21 +250,25 @@ def api_patch(endpoint, payload):
 # HEADER
 # --------------------------------------------------
 
-st.title("InfraMate")
-st.caption(
-    "AI-powered Infrastructure Operations Assistant"
-)
+# --------------------------------------------------
+# PROFESSIONAL DASHBOARD HEADER
+# --------------------------------------------------
 
-st.markdown(
-    "**Detect. Investigate. Approve. Resolve.**"
-)
+header_left, header_right = st.columns([3, 1])
 
-health = api_get("/health")
+with header_left:
+    st.title("InfraMate")
+    st.caption("AI-POWERED INFRASTRUCTURE OPERATIONS PLATFORM")
+    st.markdown("**DETECT  |  INVESTIGATE  |  APPROVE  |  RESOLVE**")
 
-if health:
-    st.success("Backend API connected")
-else:
-    st.error("Backend API disconnected")
+with header_right:
+    st.markdown("### System Status")
+    health = api_get("/health")
+
+    if health:
+        st.success("● Backend Connected")
+    else:
+        st.error("● Backend Disconnected")
 
 st.divider()
 
@@ -111,21 +293,59 @@ incident_lookup = {
 # NAVIGATION
 # --------------------------------------------------
 
-section = st.sidebar.radio(
-    "Navigation",
-    [
-        "Overview",
-        "Incident Management",
-        "Investigation Centre",
-        "Approval Centre",
-        "Remediation Centre",
-        "Incident History",
-        "Notification Centre",
-    ]
+st.sidebar.markdown(
+    """
+    <div style="padding:18px 8px 22px 8px;">
+        <div style="font-size:27px;font-weight:850;color:#75c2ff;">
+            ◈ InfraMate
+        </div>
+        <div style="font-size:11px;letter-spacing:2px;color:#91a9c5;">
+            INTELLIGENT OPERATIONS
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True
 )
 
 st.sidebar.divider()
-st.sidebar.caption("InfraMate | Version 1.0")
+st.sidebar.markdown("### WORKSPACE")
+
+navigation_options = {
+    "◈  Overview": "Overview",
+    "⚡  Incident Management": "Incident Management",
+    "✦  Investigation Centre": "Investigation Centre",
+    "✓  Approval Centre": "Approval Centre",
+    "⚙  Remediation Centre": "Remediation Centre",
+    "▤  Incident History": "Incident History",
+    "●  Notification Centre": "Notification Centre",
+}
+
+selected_navigation = st.sidebar.radio(
+    "Navigate",
+    list(navigation_options.keys()),
+    label_visibility="collapsed"
+)
+
+section = navigation_options[selected_navigation]
+
+st.sidebar.divider()
+
+st.sidebar.markdown(
+    """
+    <div style="background:#172b43;padding:15px;border-radius:12px;
+                border:1px solid #304762;">
+        <div style="color:#75c2ff;font-weight:700;">
+            INFRASTRUCTURE AI
+        </div>
+        <div style="font-size:12px;color:#a9bdd5;margin-top:6px;">
+            Version 1.0<br>
+            Detect. Investigate.<br>
+            Approve. Resolve.
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
 
 # --------------------------------------------------
 # OVERVIEW
@@ -134,6 +354,10 @@ st.sidebar.caption("InfraMate | Version 1.0")
 if section == "Overview":
 
     st.header("Operations Overview")
+    st.caption(
+        "Real-time visibility into infrastructure incidents, "
+        "operational health, and response activity."
+    )
 
     total = len(incidents)
 
@@ -162,20 +386,36 @@ if section == "Overview":
         if item.get("status") == "rejected"
     )
 
+    st.markdown("### Operational Snapshot")
+
     col1, col2, col3 = st.columns(3)
 
-    col1.metric("Total Incidents", total)
-    col2.metric("Open Incidents", open_count)
-    col3.metric("Investigating", investigating_count)
+    with col1:
+        st.metric("Total Incidents", total)
+
+    with col2:
+        st.metric("Open Incidents", open_count)
+
+    with col3:
+        st.metric("Investigating", investigating_count)
+
+    st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
 
     col4, col5, col6 = st.columns(3)
 
-    col4.metric("Approved", approved_count)
-    col5.metric("Resolved", resolved_count)
-    col6.metric("Rejected", rejected_count)
+    with col4:
+        st.metric("Approved", approved_count)
+
+    with col5:
+        st.metric("Resolved", resolved_count)
+
+    with col6:
+        st.metric("Rejected", rejected_count)
 
 
-    st.subheader("Incident Analytics")
+    st.divider()
+    st.subheader("Performance & Analytics")
+    st.caption("Incident distribution across operational categories.")
 
     metrics = api_get("/metrics") or {}
 
@@ -185,18 +425,30 @@ if section == "Overview":
     chart1, chart2 = st.columns(2)
 
     with chart1:
-        st.markdown("**Incidents by Status**")
-        if status_data:
-            st.bar_chart(pd.Series(status_data, name="Incidents"))
-        else:
-            st.info("No status analytics available.")
+        with st.container(border=True):
+            st.markdown("#### Incident Status")
+            st.caption("Current incident lifecycle distribution")
+
+            if status_data:
+                st.bar_chart(
+                    pd.Series(status_data, name="Incidents"),
+                    height=260
+                )
+            else:
+                st.info("No status analytics available.")
 
     with chart2:
-        st.markdown("**Incidents by Severity**")
-        if severity_data:
-            st.bar_chart(pd.Series(severity_data, name="Incidents"))
-        else:
-            st.info("No severity analytics available.")
+        with st.container(border=True):
+            st.markdown("#### Incident Severity")
+            st.caption("Distribution by severity level")
+
+            if severity_data:
+                st.bar_chart(
+                    pd.Series(severity_data, name="Incidents"),
+                    height=260
+                )
+            else:
+                st.info("No severity analytics available.")
 
     st.divider()
 
@@ -222,8 +474,13 @@ if section == "Overview":
 elif section == "Incident Management":
 
     st.header("Incident Management")
+    st.caption(
+        "Centralized incident operations: create, track, "
+        "and manage infrastructure events."
+    )
 
     st.subheader("Create New Incident")
+    st.caption("Register a new infrastructure incident for investigation.")
 
     with st.form("create_incident_form"):
 
@@ -458,6 +715,31 @@ elif section == "Approval Centre":
 elif section == "Remediation Centre":
 
     st.header("Remediation Centre")
+    st.caption(
+        "Controlled infrastructure remediation with "
+        "approval-based execution."
+    )
+
+    st.markdown(
+        """
+        <div style="
+            background:linear-gradient(110deg,#182d43,#24364b);
+            border:1px solid #45617e;
+            border-radius:14px;
+            padding:16px 20px;
+            margin-bottom:18px;
+        ">
+            <div style="font-size:18px;font-weight:750;color:#8bd0ff;">
+                ⚙ Safe Remediation Operations
+            </div>
+            <div style="font-size:13px;color:#c1d5e9;margin-top:6px;">
+                Approved incidents, explicit execution confirmation,
+                and auditable remediation history.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
     st.warning(
         "Remediation requires an approved incident and "
@@ -490,15 +772,43 @@ elif section == "Remediation Centre":
 
         st.subheader("Available Remediation")
 
+        selected_incident = incident_lookup[selected_id]
+        incident_text = (
+            selected_incident.get("title", "") + " " +
+            selected_incident.get("description", "")
+        ).lower()
+
+        playbook_options = []
+
+        if "disk" in incident_text:
+            playbook_options.append("cleanup_demo_logs")
+
+        if "nginx" in incident_text:
+            playbook_options.append("check_nginx")
+
+        if not playbook_options:
+            playbook_options = ["No compatible playbook"]
+
         playbook = st.selectbox(
             "Select Playbook",
-            ["cleanup_demo_logs"]
+            playbook_options,
+            key=f"remediation_playbook_{selected_id}"
         )
 
-        st.write(
-            "This playbook is restricted to the InfraMate "
-            "demo-logs directory."
-        )
+        if playbook == "cleanup_demo_logs":
+            st.info(
+                "Disk incident: cleans files only inside the "
+                "InfraMate demo-logs directory."
+            )
+        elif playbook == "check_nginx":
+            st.info(
+                "Nginx incident: performs read-only service "
+                "and configuration checks."
+            )
+        else:
+            st.warning(
+                "No approved remediation playbook matches this incident."
+            )
 
         confirmation = st.text_input(
             "Type EXECUTE to confirm remediation"
@@ -506,7 +816,11 @@ elif section == "Remediation Centre":
 
         if st.button(
             "Execute Approved Remediation",
-            type="primary"
+            type="primary",
+            disabled=playbook not in (
+                "cleanup_demo_logs",
+                "check_nginx"
+            )
         ):
 
             if confirmation != "EXECUTE":
@@ -583,6 +897,31 @@ elif section == "Remediation Centre":
 elif section == "Incident History":
 
     st.header("Incident History")
+    st.caption(
+        "Review incident lifecycle changes, historical records, "
+        "and downloadable incident reports."
+    )
+
+    st.markdown(
+        """
+        <div style="
+            background:linear-gradient(110deg,#142b47,#183957);
+            border:1px solid #34709c;
+            border-radius:14px;
+            padding:16px 20px;
+            margin-bottom:18px;
+        ">
+            <div style="font-size:18px;font-weight:750;color:#8bd0ff;">
+                ▤ Incident Audit & Timeline
+            </div>
+            <div style="font-size:13px;color:#c1d5e9;margin-top:6px;">
+                Track incident status transitions and preserve
+                operational history.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
     if not incident_lookup:
 
@@ -661,6 +1000,56 @@ elif section == "Incident History":
 elif section == "Notification Centre":
 
     st.header("Notification Centre")
+    st.caption(
+        "Centralized infrastructure alerts, incident updates, "
+        "and operational notifications."
+    )
+
+    st.markdown(
+        """
+        <div style="
+            background:linear-gradient(110deg,#142b47,#183957);
+            border:1px solid #34709c;
+            border-radius:14px;
+            padding:16px 20px;
+            margin-bottom:18px;
+        ">
+            <div style="font-size:18px;font-weight:750;color:#8bd0ff;">
+                ◉ Operations Notification Feed
+            </div>
+            <div style="font-size:13px;color:#c1d5e9;margin-top:6px;">
+                Monitor infrastructure alerts and incident activity
+                from one unified workspace.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+    st.caption(
+        "Centralized infrastructure alerts, incident updates, "
+        "and operational notifications."
+    )
+
+    st.markdown(
+        """
+        <div style="
+            background:linear-gradient(110deg,#142b47,#183957);
+            border:1px solid #34709c;
+            border-radius:14px;
+            padding:16px 20px;
+            margin-bottom:18px;
+        ">
+            <div style="font-size:18px;font-weight:750;color:#8bd0ff;">
+                ◉ Operations Notification Feed
+            </div>
+            <div style="font-size:13px;color:#c1d5e9;margin-top:6px;">
+                Monitor infrastructure alerts and incident activity
+                from one unified workspace.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
     st.caption("Infrastructure alerts and incident updates")
 
     col_refresh, col_read_all = st.columns(2)
