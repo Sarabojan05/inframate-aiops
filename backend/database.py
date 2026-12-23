@@ -23,9 +23,24 @@ def initialize_database():
                 severity TEXT NOT NULL,
                 source TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'open',
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                resolved_at TEXT
             )
         """)
+
+        # Safely migrate existing databases.
+        columns = [
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(incidents)"
+            ).fetchall()
+        ]
+
+        if "resolved_at" not in columns:
+            connection.execute(
+                "ALTER TABLE incidents ADD COLUMN resolved_at TEXT"
+            )
+
         connection.commit()
 
 

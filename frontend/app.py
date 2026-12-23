@@ -1,8 +1,11 @@
 import os
+from pathlib import Path
+from datetime import datetime
 import json
 import requests
 import pandas as pd
 import streamlit as st
+from streamlit_autorefresh import st_autorefresh
 
 # --------------------------------------------------
 # CONFIGURATION
@@ -347,16 +350,168 @@ st.sidebar.markdown(
     unsafe_allow_html=True
 )
 
+
+# --------------------------------------------------
+# HEALTH HISTORY STORAGE
+# --------------------------------------------------
+
+HEALTH_HISTORY_FILE = Path(__file__).resolve().parent / "health_history.json"
+
+
+def save_health_snapshot(health):
+    from datetime import datetime, timezone
+
+    history = []
+
+    if HEALTH_HISTORY_FILE.exists():
+        try:
+            history = json.loads(HEALTH_HISTORY_FILE.read_text())
+        except (json.JSONDecodeError, OSError):
+            history = []
+
+    history.append({
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "availability": round(
+            sum(health.values()) / len(health) * 100, 1
+        ) if health else 0
+    })
+
+    history = history[-288:]
+    HEALTH_HISTORY_FILE.write_text(json.dumps(history, indent=2))
+
+# --------------------------------------------------
+# LIVE INFRASTRUCTURE HEALTH
+# --------------------------------------------------
+
+def check_service_health():
+    services = {
+        "FastAPI Backend": f"{API_BASE_URL}/health",
+        "Prometheus": "http://127.0.0.1:9092/-/healthy",
+        "Grafana": "http://127.0.0.1:3002/api/health",
+        "Node Exporter": "http://127.0.0.1:9101/metrics",
+        "Blackbox Exporter": "http://127.0.0.1:9115/-/healthy",
+        "Alertmanager": "http://127.0.0.1:9093/-/healthy",
+    }
+
+    results = {}
+
+    for name, url in services.items():
+        try:
+            response = requests.get(url, timeout=3)
+            results[name] = response.status_code == 200
+        except requests.RequestException:
+            results[name] = False
+
+    return results
+
+
 # --------------------------------------------------
 # OVERVIEW
 # --------------------------------------------------
 
 if section == "Overview":
+    st_autorefresh(interval=30000, key="inframate_refresh")
 
     st.header("Operations Overview")
     st.caption(
         "Real-time visibility into infrastructure incidents, "
         "operational health, and response activity."
+    )
+
+    st.divider()
+    st.subheader("Live Infrastructure Health")
+    st.caption("Live connectivity checks for InfraMate services.")
+
+    health = check_service_health()
+    save_health_snapshot(health)
+
+    operational = sum(health.values())
+    unavailable = len(health) - operational
+    availability = (operational / len(health) * 100) if health else 0
+
+    st.markdown("#### Service Availability Summary")
+
+    metric1, metric2, metric3 = st.columns(3)
+
+    with metric1:
+        st.metric("Availability", f"{availability:.1f}%")
+
+    with metric2:
+        st.metric("Operational Services", operational)
+
+    with metric3:
+        st.metric("Unavailable Services", unavailable)
+
+    st.caption(
+        f"Last health check: {datetime.now().strftime('%d %b %Y, %I:%M:%S %p')}"
+    )
+
+    st.divider()
+    st.subheader("Infrastructure Availability Trend")
+    st.caption("Historical service availability from recorded health checks.")
+
+    try:
+        history = json.loads(HEALTH_HISTORY_FILE.read_text())
+
+        if history:
+            history_df = pd.DataFrame(history)
+            history_df["timestamp"] = pd.to_datetime(
+                history_df["timestamp"]
+            )
+            history_df = history_df.set_index("timestamp")
+
+            last_24h = history_df[
+                history_df.index >= (
+                    pd.Timestamp.now(tz="UTC") - pd.Timedelta(hours=24)
+                )
+            ]
+
+            if not last_24h.empty:
+                avg_availability = last_24h["availability"].mean()
+                lowest_availability = last_24h["availability"].min()
+                total_checks = len(last_24h)
+
+                st.markdown("#### Last 24 Hours")
+
+                m1, m2, m3 = st.columns(3)
+
+                with m1:
+                    st.metric("Average Availability",
+                              f"{avg_availability:.1f}%")
+
+                with m2:
+                    st.metric("Lowest Availability",
+                              f"{lowest_availability:.1f}%")
+
+                with m3:
+                    st.metric("Health Checks", total_checks)
+
+                st.line_chart(
+                    last_24h[["availability"]],
+                    y="availability",
+                    height=220
+                )
+            else:
+                st.info("24-hour history is building. Keep the dashboard running.")
+        else:
+            st.info("Availability history will appear after health checks.")
+    except (OSError, ValueError, KeyError):
+        st.info("Availability history is not available yet.")
+
+    health_columns = st.columns(3)
+
+    for index, (service, is_healthy) in enumerate(health.items()):
+        with health_columns[index % 3]:
+            with st.container(border=True):
+                if is_healthy:
+                    st.markdown(f"###  {service}")
+                    st.success("Operational")
+                else:
+                    st.markdown(f"###  {service}")
+                    st.error("Unavailable")
+
+    st.caption(
+        f"{sum(health.values())}/{len(health)} services operational"
     )
 
     total = len(incidents)
@@ -412,6 +567,121 @@ if section == "Overview":
     with col6:
         st.metric("Rejected", rejected_count)
 
+
+    st.divider()
+    st.subheader("Incident Performance KPIs")
+
+    total_kpi = len(incidents)
+    resolved_kpi = sum(
+        1 for item in incidents if item.get("status") == "resolved"
+    )
+    active_kpi = sum(
+        1 for item in incidents
+        if item.get("status") in ("open", "investigating")
+    )
+    critical_kpi = sum(
+        1 for item in incidents
+        if item.get("severity", "").lower() == "high"
+    )
+
+    resolution_rate = (
+        resolved_kpi / total_kpi * 100 if total_kpi else 0
+    )
+
+    resolution_times = []
+    for item in incidents:
+        if item.get("created_at") and item.get("resolved_at"):
+            created = pd.to_datetime(
+                item["created_at"], utc=True, errors="coerce"
+            )
+            resolved = pd.to_datetime(
+                item["resolved_at"], utc=True, errors="coerce"
+            )
+
+            if pd.notna(created) and pd.notna(resolved):
+                minutes = (resolved - created).total_seconds() / 60
+                if minutes >= 0:
+                    resolution_times.append(minutes)
+
+    mttr = (
+        sum(resolution_times) / len(resolution_times)
+        if resolution_times else None
+    )
+
+    k1, k2, k3, k4, k5 = st.columns(5)
+
+    with k1:
+        st.metric("Resolution Rate", f"{resolution_rate:.1f}%")
+
+    with k2:
+        st.metric("Resolved Incidents", resolved_kpi)
+
+    with k3:
+        st.metric("Active Incidents", active_kpi)
+
+    with k4:
+        st.metric("High-Severity Incidents", critical_kpi)
+
+    with k5:
+        st.metric(
+            "Mean Time to Resolve",
+            f"{mttr:.1f} min" if mttr is not None else "N/A"
+        )
+        st.caption(
+            f"Based on {len(resolution_times)} timestamped incidents"
+        )
+
+    st.divider()
+    st.subheader("Incident Trend Analysis")
+    st.caption("Incident activity based on recorded incident data.")
+
+    if incidents:
+        incident_df = pd.DataFrame(incidents)
+
+        incident_df["created_at"] = pd.to_datetime(
+            incident_df["created_at"], utc=True, errors="coerce"
+        )
+        incident_df = incident_df.dropna(subset=["created_at"])
+
+        trend_col, severity_col = st.columns(2)
+
+        with trend_col:
+            with st.container(border=True):
+                st.markdown("#### Daily Incident Creation")
+
+                if not incident_df.empty:
+                    daily_incidents = (
+                        incident_df
+                        .set_index("created_at")
+                        .resample("D")
+                        .size()
+                        .rename("Incidents")
+                    )
+                    st.bar_chart(daily_incidents)
+
+        with severity_col:
+            with st.container(border=True):
+                st.markdown("#### Severity Distribution")
+                severity_counts = (
+                    incident_df["severity"]
+                    .fillna("unknown")
+                    .str.title()
+                    .value_counts()
+                )
+                st.bar_chart(severity_counts)
+
+        st.markdown("#### Incident Status Summary")
+
+        status_counts = (
+            incident_df["status"]
+            .fillna("unknown")
+            .str.title()
+            .value_counts()
+        )
+        st.bar_chart(status_counts)
+
+    else:
+        st.info("No incidents available for trend analysis yet.")
 
     st.divider()
     st.subheader("Performance & Analytics")
@@ -863,25 +1133,56 @@ elif section == "Remediation Centre":
 
             if history:
 
-                st.dataframe(
-                    pd.DataFrame(history),
-                    use_container_width=True,
-                    hide_index=True
+                st.caption(
+                    f"{len(history)} recorded remediation execution(s)"
                 )
 
-                latest = history[0]
+                for execution in history:
 
-                st.write(
-                    "Latest verification status:",
-                    latest.get("verification_status", "Unknown")
-                )
+                    status = execution.get(
+                        "execution_status", "unknown"
+                    ).lower()
 
-                with st.expander("Latest Ansible Output"):
-
-                    st.code(
-                        latest.get("output", ""),
-                        language="text"
+                    verification = execution.get(
+                        "verification_status", "UNKNOWN"
                     )
+
+                    status_color = (
+                        "green" if status == "success"
+                        else "red" if status in ("failed", "timeout")
+                        else "orange"
+                    )
+
+                    with st.container(border=True):
+
+                        col1, col2 = st.columns([3, 1])
+
+                        with col1:
+                            st.markdown(
+                                f"**Execution #{execution.get('execution_id', 'N/A')}**"
+                            )
+                            st.caption(
+                                execution.get("executed_at", "Timestamp unavailable")
+                            )
+
+                        with col2:
+                            st.markdown(
+                                f":{status_color}[{status.upper()}]"
+                            )
+
+                        st.write(
+                            f"**Playbook:** `{execution.get('playbook_name', 'Unknown')}`"
+                        )
+
+                        st.write(
+                            f"**Verification:** {verification}"
+                        )
+
+                        with st.expander("View Ansible execution logs"):
+                            st.code(
+                                execution.get("output", "No output recorded."),
+                                language="text"
+                            )
 
             else:
 

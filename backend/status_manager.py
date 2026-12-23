@@ -48,13 +48,21 @@ def update_incident_status(incident_id, new_status):
 
         changed_at = datetime.now(timezone.utc).isoformat()
 
+        resolved_at = (
+            changed_at if new_status == "resolved" else None
+        )
+
         connection.execute(
             """
             UPDATE incidents
-            SET status = ?
+            SET status = ?,
+                resolved_at = CASE
+                    WHEN ? = 'resolved' THEN ?
+                    ELSE resolved_at
+                END
             WHERE incident_id = ?
             """,
-            (new_status, incident_id),
+            (new_status, new_status, resolved_at, incident_id),
         )
 
         connection.execute(
